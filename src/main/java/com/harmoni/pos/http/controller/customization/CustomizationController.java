@@ -33,6 +33,9 @@ public class CustomizationController {
     @PostMapping("")
     @PreAuthorize("hasAnyAuthority('menu:edit', 'catalog:write', 'catalog:delete', 'rbac:manage')")
     public ResponseEntity<RestAPIResponse> create(@RequestHeader("X-Username") String username, @Valid @RequestBody CustomizationDto customizationDto) {
+        if (customizationDto.getBrandId() != null) {
+            CallerScopeContext.current().requireBrand(customizationDto.getBrandId());
+        }
         int id = customizationService.createCustomization(username, customizationDto.toEntity());
         log.debug("Customization created with ID: {}", id);
         return new ResponseEntity<>(RestAPIResponse.builder().httpStatus(HttpStatus.CREATED.value()).build(), HttpStatus.CREATED);
@@ -42,18 +45,25 @@ public class CustomizationController {
      * Retrieves a paginated list of customizations.
      *
      * @param username  the username
+     * @param brandId    optional brand scope; defaults to the caller's store brand
+     * @param search     optional name filter
      * @param page       the page number
      * @param size       the page size
      * @return ResponseEntity with paginated list
      */
     @GetMapping("")
     public ResponseEntity<RestAPIResponse> list(@RequestHeader("X-Username") String username,
+                                                @RequestParam(name = "brandId", required = false) Integer brandId,
+                                                @RequestParam(name = "search", required = false, defaultValue = "") String search,
                                                 @RequestParam(name = "page") int page,
                                                 @RequestParam(name = "size") int size) {
+        if (brandId != null) {
+            CallerScopeContext.current().requireBrand(brandId);
+        }
         return new ResponseEntity<>(
                 RestAPIResponse.builder()
                         .httpStatus(HttpStatus.OK.value())
-                        .data(customizationService.listPaginated(username, page, size))
+                        .data(customizationService.listPaginated(username, brandId, page, size, search))
                         .build(),
                 HttpStatus.OK
         );

@@ -74,4 +74,12 @@ public interface TableMapper {
      * @return number of rows affected
      */
     int updateByPrimaryKey(Table row);
+
+    /**
+     * Updates only the lifecycle columns (status, opened time and guest count)
+     * of a Table, leaving layout and metadata untouched.
+     * @param row the Table object with id, status, openedAt and guestCount set
+     * @return number of rows affected
+     */
+    int updateStatus(Table row);
 }

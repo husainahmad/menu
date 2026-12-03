@@ -12,7 +12,22 @@ import java.util.Optional;
  */
 public interface CustomizationService {
 
-    Map<String, Object> listPaginated(String username, int page, int size);
+    default Map<String, Object> listPaginated(String username, int page, int size) {
+        return listPaginated(username, null, page, size, "");
+    }
+
+    /**
+     * Retrieves a paginated list of customizations for the requested brand,
+     * optionally filtered by name.
+     *
+     * @param username the authenticated username, used to resolve the default brand
+     * @param brandId  the requested brand, or {@code null} to use the caller's store brand
+     * @param page     the page number
+     * @param size     the page size
+     * @param search   optional name filter
+     * @return a map containing pagination metadata and the list of customizations
+     */
+    Map<String, Object> listPaginated(String username, Integer brandId, int page, int size, String search);
 
     /**
      * Retrieves a customization by its ID.

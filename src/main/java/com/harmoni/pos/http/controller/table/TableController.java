@@ -6,6 +6,7 @@ import com.harmoni.pos.business.service.table.TableService;
 import com.harmoni.pos.http.response.RestAPIResponse;
 import com.harmoni.pos.menu.model.dto.TableDto;
 import com.harmoni.pos.menu.model.dto.TableLayoutDto;
+import com.harmoni.pos.menu.model.dto.TableStatusDto;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -121,21 +122,21 @@ public class TableController {
     }
 
     /**
-     * Persists a floor plan: positions, sizes and property-panel edits for the
-     * tables of one floor.
+     * Changes a table's lifecycle status: seat, reserve, request bill or clear.
      *
-     * @param layouts the tables' layout state
-     * @return ResponseEntity with update status
+     * @param id        the table ID
+     * @param statusDto the requested status, optional guest count and reason
+     * @return ResponseEntity containing the updated table
      */
-    @PutMapping("/layout")
-    @PreAuthorize("hasAnyAuthority('table:edit', 'operation:write', 'rbac:manage')")
-    public ResponseEntity<RestAPIResponse> updateLayout(@RequestBody List<TableLayoutDto> layouts) {
-        int updated = tableService.updateLayout(layouts);
+    @PostMapping("/{id}/status")
+    @PreAuthorize("hasAnyAuthority('table:edit', 'operation:write', 'availability:edit', 'rbac:manage')")
+    public ResponseEntity<RestAPIResponse> updateStatus(@PathVariable Integer id,
+                                                        @Valid @RequestBody TableStatusDto statusDto) {
         RestAPIResponse restAPIResponse = RestAPIResponse.builder()
-                .httpStatus(HttpStatus.ACCEPTED.value())
-                .data(updated)
+                .data(tableService.updateStatus(id, statusDto))
+                .httpStatus(HttpStatus.OK.value())
                 .build();
-        return new ResponseEntity<>(restAPIResponse, HttpStatus.ACCEPTED);
+        return new ResponseEntity<>(restAPIResponse, HttpStatus.OK);
     }
 
     /**

@@ -1,6 +1,8 @@
 package com.harmoni.pos.menu.mapper;
 
 import com.harmoni.pos.menu.model.Customization;
+import org.apache.ibatis.annotations.Param;
+
 import java.util.List;
 
 /**
@@ -55,6 +57,16 @@ public interface CustomizationMapper {
      * @return list of customizations belonging to the brand
      */
     List<Customization> selectByBrandId(Integer brandId);
+
+    /**
+     * Retrieves customizations for a brand, optionally filtered by a name fragment.
+     *
+     * @param brandId the ID of the brand
+     * @param search  optional name fragment; blank means no filter
+     * @return list of matching customizations belonging to the brand
+     */
+    List<Customization> selectByBrandIdAndSearch(@Param("brandId") Integer brandId,
+                                                 @Param("search") String search);
 
     /**
      * Retrieves customizations by a list of IDs, excluding deleted records.

@@ -33,19 +33,28 @@ public class CustomizationServiceImpl implements CustomizationService {
     private final CustomizationOptionTierPriceService customizationOptionTierPriceService;
 
     /**
-     * Retrieves a paginated list of customizations for the brand associated with the authenticated user.
+     * Retrieves a paginated list of customizations for the requested brand,
+     * optionally filtered by name. When no brand is supplied the brand tied to
+     * the authenticated user's store is used.
      *
-     * @param authToken the authentication token
-     * @param page      the page number
-     * @param size      the page size
+     * @param username the authenticated username
+     * @param brandId  the requested brand, or {@code null} to use the store brand
+     * @param page     the page number
+     * @param size     the page size
+     * @param search   optional name filter
      * @return a map containing pagination metadata and the list of customizations
      */
     @Override
-    public Map<String, Object> listPaginated(String username, int page, int size) {
-        User user = userService.selectByUsername(username);
+    public Map<String, Object> listPaginated(String username, Integer brandId, int page, int size, String search) {
+        Integer resolvedBrandId = brandId != null ? brandId : resolveStoreBrandId(username);
+        if (resolvedBrandId == null) {
+            return emptyPage(size);
+        }
+
         PaginationUtils.applyPagination(page, size);
         Map<String, Object> paginationData = new HashMap<>();
-        List<Customization> customizations = getCustomizationsByBrandId(user.getStore().getChain().getBrandId());
+        List<Customization> customizations =
+                customizationMapper.selectByBrandIdAndSearch(resolvedBrandId, search);
         PageInfo<Customization> categoryPageInfo = new PageInfo<>(customizations);
 
         categoryPageInfo.setList(populateCustomizationOptions(customizations));
@@ -56,6 +65,24 @@ public class CustomizationServiceImpl implements CustomizationService {
         paginationData.put("data", categoryPageInfo.getList());
         paginationData.put("navigate", categoryPageInfo.getNavigatepageNums());
 
+        return paginationData;
+    }
+
+    private Integer resolveStoreBrandId(String username) {
+        User user = userService.selectByUsername(username);
+        if (user == null || user.getStore() == null || user.getStore().getChain() == null) {
+            return null;
+        }
+        return user.getStore().getChain().getBrandId();
+    }
+
+    private Map<String, Object> emptyPage(int size) {
+        Map<String, Object> paginationData = new HashMap<>();
+        paginationData.put("page", 0);
+        paginationData.put("size", size);
+        paginationData.put("total", 0L);
+        paginationData.put("data", List.of());
+        paginationData.put("navigate", List.of());
         return paginationData;
     }
 
@@ -150,8 +177,13 @@ public class CustomizationServiceImpl implements CustomizationService {
      */
     @Override
     public int createCustomization(String username, Customization customization) {
-        User user = userService.selectByUsername(username);
-        customization.setBrandId(user.getStore().getChain().getBrandId());
+        if (customization.getBrandId() == null) {
+            Integer storeBrandId = resolveStoreBrandId(username);
+            if (storeBrandId == null) {
+                throw new IllegalArgumentException("Unable to resolve brand for customization");
+            }
+            customization.setBrandId(storeBrandId);
+        }
         customizationMapper.insert(customization);
         return customizationOptionService.createBulk(customization.getCustomizationOptions(), customization.getId());
     }

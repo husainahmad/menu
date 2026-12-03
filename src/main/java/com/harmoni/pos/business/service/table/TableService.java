@@ -3,6 +3,7 @@ package com.harmoni.pos.business.service.table;
 import com.harmoni.pos.menu.model.Table;
 import com.harmoni.pos.menu.model.dto.TableDto;
 import com.harmoni.pos.menu.model.dto.TableLayoutDto;
+import com.harmoni.pos.menu.model.dto.TableStatusDto;
 
 import java.util.List;
 
@@ -82,4 +83,16 @@ public interface TableService {
      * @return the number of rows updated
      */
     int updateLayout(List<TableLayoutDto> layouts);
+
+    /**
+     * Changes a table's lifecycle status (seat, reserve, request bill or clear),
+     * applying the transition rules and timestamp updates.
+     *
+     * @param id        the table ID
+     * @param statusDto the requested status, optional guest count and reason
+     * @return the updated table
+     * @throws com.harmoni.pos.exception.BusinessNotFoundRequestException if the table does not exist
+     * @throws com.harmoni.pos.exception.BusinessBadRequestException if the status or transition is invalid
+     */
+    Table updateStatus(Integer id, TableStatusDto statusDto);
 }

@@ -88,6 +88,17 @@
         AND (custom.is_deleted IS NULL OR custom.is_deleted = 0)
     </select>
 
+    <select id="selectByBrandIdAndSearch" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM customizations custom
+        WHERE custom.brand_id = #{brandId}
+        AND (custom.is_deleted IS NULL OR custom.is_deleted = 0)
+        <if test="search != null and search != ''">
+            AND custom.name LIKE CONCAT('%', #{search}, '%')
+        </if>
+    </select>
+
     <select id="selectByIds" resultMap="BaseResultMap">
         SELECT
         <include refid="Base_Column_List"/>

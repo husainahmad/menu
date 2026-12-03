@@ -14,6 +14,9 @@
     <result column="table_width" jdbcType="INTEGER" property="width" />
     <result column="table_height" jdbcType="INTEGER" property="height" />
     <result column="table_active" jdbcType="BOOLEAN" property="active" />
+    <result column="table_status" jdbcType="VARCHAR" property="status" />
+    <result column="table_opened_at" jdbcType="TIMESTAMP" property="openedAt" />
+    <result column="table_guest_count" jdbcType="INTEGER" property="guestCount" />
     <result column="table_created_at" jdbcType="TIMESTAMP" property="createdAt" />
     <result column="table_updated_at" jdbcType="TIMESTAMP" property="updatedAt" />
     <result column="table_deleted_at" jdbcType="TIMESTAMP" property="deletedAt" />
@@ -33,6 +36,9 @@
     tbl.width as table_width,
     tbl.height as table_height,
     tbl.active as table_active,
+    tbl.status as table_status,
+    tbl.opened_at as table_opened_at,
+    tbl.guest_count as table_guest_count,
     tbl.created_at as table_created_at,
     tbl.updated_at as table_updated_at,
     tbl.deleted_at as table_deleted_at
@@ -140,6 +146,15 @@
       active = #{active,jdbcType=BOOLEAN},
       updated_at = #{updatedAt,jdbcType=TIMESTAMP},
       deleted_at = #{deletedAt,jdbcType=TIMESTAMP}
+    where id = #{id,jdbcType=INTEGER}
+  </update>
+
+  <update id="updateStatus" parameterType="com.harmoni.pos.menu.model.Table">
+    update tables
+    set status = #{status,jdbcType=VARCHAR},
+      opened_at = #{openedAt,jdbcType=TIMESTAMP},
+      guest_count = #{guestCount,jdbcType=INTEGER},
+      updated_at = #{updatedAt,jdbcType=TIMESTAMP}
     where id = #{id,jdbcType=INTEGER}
   </update>
 

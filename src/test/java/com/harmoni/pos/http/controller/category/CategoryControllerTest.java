@@ -1,6 +1,7 @@
 package com.harmoni.pos.http.controller.category;
 
 import com.harmoni.pos.business.service.category.CategoryService;
+import com.harmoni.pos.http.handler.BadRequestExceptionHandler;
 import com.harmoni.pos.menu.model.Category;
 import com.harmoni.pos.menu.model.dto.CategoryDto;
 import org.junit.jupiter.api.BeforeEach;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.MessageSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -27,6 +29,9 @@ class CategoryControllerTest {
     @Mock
     private CategoryService categoryService;
 
+    @Mock
+    private MessageSource messageSource;
+
     @InjectMocks
     private CategoryController categoryController;
 
@@ -35,7 +40,9 @@ class CategoryControllerTest {
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(categoryController).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(categoryController)
+                .setControllerAdvice(new BadRequestExceptionHandler(messageSource))
+                .build();
         objectMapper = new ObjectMapper();
     }
 
@@ -87,6 +94,12 @@ class CategoryControllerTest {
 
         mockMvc.perform(get("/api/v1/category/brand/1"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void getByBrandId_withNonNumericBrand_shouldReturn400() throws Exception {
+        mockMvc.perform(get("/api/v1/category/brand/null"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

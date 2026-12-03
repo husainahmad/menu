@@ -58,13 +58,45 @@ class CustomizationControllerTest {
 
     @Test
     void list_shouldReturn200() throws Exception {
-        when(customizationService.listPaginated("ahmad.husain", 1, 10)).thenReturn(Map.of("data", "test"));
+        when(customizationService.listPaginated("ahmad.husain", null, 1, 10, "")).thenReturn(Map.of("data", "test"));
 
         mockMvc.perform(get("/api/v1/customization")
                         .header("X-Username", "ahmad.husain")
                         .param("page", "1")
                         .param("size", "10"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void list_withBrandIdAndSearch_shouldReturn200() throws Exception {
+        when(customizationService.listPaginated("ahmad.husain", 7, 1, 10, "cheese"))
+                .thenReturn(Map.of("data", "test"));
+
+        mockMvc.perform(get("/api/v1/customization")
+                        .header("X-Username", "ahmad.husain")
+                        .param("brandId", "7")
+                        .param("search", "cheese")
+                        .param("page", "1")
+                        .param("size", "10"))
+                .andExpect(status().isOk());
+
+        verify(customizationService).listPaginated("ahmad.husain", 7, 1, 10, "cheese");
+    }
+
+    @Test
+    void create_withBrandId_shouldReturn201() throws Exception {
+        CustomizationDto dto = new CustomizationDto();
+        dto.setName("Extra Cheese");
+        dto.setBrandId(7);
+        dto.setSelectionType(SelectionType.SINGLE);
+        dto.setCustomizationOptions(new ArrayList<>());
+        when(customizationService.createCustomization(anyString(), any(Customization.class))).thenReturn(1);
+
+        mockMvc.perform(post("/api/v1/customization")
+                        .header("X-Username", "ahmad.husain")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(dto)))
+                .andExpect(status().isCreated());
     }
 
     @Test

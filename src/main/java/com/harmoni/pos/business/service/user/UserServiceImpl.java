@@ -197,12 +197,18 @@ public class UserServiceImpl implements UserService {
         if (ObjectUtils.isEmpty(user)) {
             throw new BusinessNotFoundRequestException(USER_AUTH_ID_EXCEPTION, null);
         }
-        Store store = storeService.get(user.getStoreId());
-        user.setStore(store);
-        Chain chain = chainService.get(store.getChainId());
-        store.setChain(chain);
-        Brand brand = brandService.get(chain.getBrandId());
-        chain.setBrand(brand);
+        if (user.getStoreId() != null) {
+            Store store = storeService.get(user.getStoreId());
+            user.setStore(store);
+            if (store.getChainId() != null) {
+                Chain chain = chainService.get(store.getChainId());
+                store.setChain(chain);
+                if (chain.getBrandId() != null && chain.getBrandId() > 0) {
+                    Brand brand = brandService.get(chain.getBrandId());
+                    chain.setBrand(brand);
+                }
+            }
+        }
         return user;
     }
 

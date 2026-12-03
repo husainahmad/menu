@@ -163,6 +163,17 @@ class UserServiceImplTest {
     }
 
     @Test
+    void selectByUsername_shouldNotThrow_whenUserHasNoStore() {
+        User storeless = new User().setId(2).setUsername("owner").setStoreId(null);
+        when(userMapper.selectByUsername("owner")).thenReturn(storeless);
+
+        User result = userService.selectByUsername("owner");
+
+        assertNotNull(result);
+        assertNull(result.getStore());
+    }
+
+    @Test
     void selectByUsername_shouldThrow_whenNotFound() {
         when(userMapper.selectByUsername("john")).thenReturn(null);
         assertThrows(BusinessNotFoundRequestException.class, () -> userService.selectByUsername("john"));

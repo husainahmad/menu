@@ -50,23 +50,36 @@ public class CallerScopeService {
         Set<Integer> chainScopes = new LinkedHashSet<>();
         Set<Integer> storeScopes = new LinkedHashSet<>();
         boolean global = false;
+        boolean legacyUnset = false;
 
         for (String token : header.split(",")) {
             String[] parts = token.trim().split(":");
             if (parts.length != 2) {
                 continue;
             }
+            String type = parts[0].trim().toUpperCase(Locale.ROOT);
+            if (GLOBAL.equals(type)) {
+                global = true;
+                continue;
+            }
+            if (!BRAND.equals(type) && !CHAIN.equals(type) && !STORE.equals(type)) {
+                continue;
+            }
             Integer id = parseId(parts[1]);
             if (id == null) {
                 continue;
             }
-            switch (parts[0].trim().toUpperCase(Locale.ROOT)) {
-                case GLOBAL -> global = true;
+            if (id <= 0) {
+                // The legacy "unset" default, not a real brand/chain/store id.
+                legacyUnset = true;
+                continue;
+            }
+            switch (type) {
                 case BRAND -> brandScopes.add(id);
                 case CHAIN -> chainScopes.add(id);
                 case STORE -> storeScopes.add(id);
                 default -> {
-                    // Unknown scope types are ignored rather than widening access.
+                    // Unreachable: the type was filtered above.
                 }
             }
         }
@@ -75,7 +88,9 @@ public class CallerScopeService {
             return CallerScope.global();
         }
         if (brandScopes.isEmpty() && chainScopes.isEmpty() && storeScopes.isEmpty()) {
-            return CallerScope.none();
+            // An assignment with no usable id falls back to the legacy unrestricted
+            // behaviour so the caller still sees a brand list to choose from.
+            return legacyUnset ? CallerScope.global() : CallerScope.none();
         }
 
         PageHelper.clearPage();

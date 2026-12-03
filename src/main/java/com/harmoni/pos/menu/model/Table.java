@@ -1,5 +1,6 @@
 package com.harmoni.pos.menu.model;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Data;
 import lombok.experimental.Accessors;
@@ -13,6 +14,26 @@ import java.util.Date;
 @Accessors(chain = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class Table {
+
+    /**
+     * The table is free and can be seated.
+     */
+    public static final String STATUS_AVAILABLE = "AVAILABLE";
+
+    /**
+     * Guests are seated and have an active order.
+     */
+    public static final String STATUS_OCCUPIED = "OCCUPIED";
+
+    /**
+     * The table is pre-booked for a future guest.
+     */
+    public static final String STATUS_RESERVED = "RESERVED";
+
+    /**
+     * The guests are done ordering and are waiting to pay.
+     */
+    public static final String STATUS_BILL_REQUESTED = "BILL_REQUESTED";
 
     /**
      * The unique identifier of the table.
@@ -78,6 +99,22 @@ public class Table {
      * Whether the table is active at the cashier.
      */
     private Boolean active;
+
+    /**
+     * Lifecycle status: AVAILABLE, OCCUPIED, RESERVED or BILL_REQUESTED.
+     */
+    private String status;
+
+    /**
+     * When the table was seated or reserved, cleared when it becomes available.
+     */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss")
+    private Date openedAt;
+
+    /**
+     * How many guests are seated or expected at the table.
+     */
+    private Integer guestCount;
 
     /**
      * The creation timestamp of the table.

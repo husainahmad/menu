@@ -10,6 +10,7 @@ import com.harmoni.pos.menu.model.Floor;
 import com.harmoni.pos.menu.model.Table;
 import com.harmoni.pos.menu.model.dto.TableDto;
 import com.harmoni.pos.menu.model.dto.TableLayoutDto;
+import com.harmoni.pos.menu.model.dto.TableStatusDto;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -17,6 +18,8 @@ import org.springframework.util.ObjectUtils;
 
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Implementation of the {@link TableService} interface that handles business logic
@@ -33,6 +36,17 @@ public class TableServiceImpl implements TableService {
     private final TableMapper tableMapper;
     private final StoreService storeService;
     private final FloorService floorService;
+
+    /**
+     * Allowed status transitions. Staying on the same status is treated as an
+     * idempotent no-op and is checked separately.
+     */
+    private static final Map<String, Set<String>> ALLOWED_TRANSITIONS = Map.of(
+            Table.STATUS_AVAILABLE, Set.of(Table.STATUS_OCCUPIED, Table.STATUS_RESERVED),
+            Table.STATUS_RESERVED, Set.of(Table.STATUS_OCCUPIED, Table.STATUS_AVAILABLE),
+            Table.STATUS_OCCUPIED, Set.of(Table.STATUS_BILL_REQUESTED, Table.STATUS_AVAILABLE),
+            Table.STATUS_BILL_REQUESTED, Set.of(Table.STATUS_AVAILABLE)
+    );
 
     /**
      * Creates a new table.
@@ -195,6 +209,75 @@ public class TableServiceImpl implements TableService {
             updated += tableMapper.updateByPrimaryKey(table);
         }
         return updated;
+    }
+
+    /**
+     * Changes a table's lifecycle status, applying transition rules and
+     * updating the opened time and guest count.
+     *
+     * @param id        the table ID
+     * @param statusDto the requested status, optional guest count and reason
+     * @return the updated table
+     */
+    @Override
+    public Table updateStatus(Integer id, TableStatusDto statusDto) {
+        Table table = this.get(id);
+        String target = normalizeStatus(statusDto.getStatus());
+        String current = normalizeStatus(table.getStatus());
+
+        if (!isAllowedTransition(current, target)) {
+            throw new BusinessBadRequestException(
+                    "exception.table.status.badRequest.transition",
+                    new Object[]{current, target});
+        }
+
+        boolean sameStatus = target.equals(current);
+        if (sameStatus && statusDto.getGuestCount() == null) {
+            return table;
+        }
+
+        Date now = new Date(System.currentTimeMillis());
+        table.setStatus(target);
+        if (Table.STATUS_AVAILABLE.equals(target)) {
+            table.setOpenedAt(null);
+            table.setGuestCount(0);
+        } else {
+            if (table.getOpenedAt() == null) {
+                table.setOpenedAt(now);
+            }
+            if (statusDto.getGuestCount() != null) {
+                table.setGuestCount(statusDto.getGuestCount());
+            }
+        }
+        table.setUpdatedAt(now);
+
+        int updated = tableMapper.updateStatus(table);
+        if (updated < 1) {
+            throw new BusinessNoContentRequestException(
+                    BusinessNoContentRequestException.NO_CONTENT, null);
+        }
+        return table;
+    }
+
+    private String normalizeStatus(String status) {
+        if (ObjectUtils.isEmpty(status) || status.trim().isEmpty()) {
+            return Table.STATUS_AVAILABLE;
+        }
+        String normalized = status.trim().toUpperCase();
+        if (!ALLOWED_TRANSITIONS.containsKey(normalized)) {
+            throw new BusinessBadRequestException(
+                    "exception.table.status.badRequest.invalid",
+                    new Object[]{status});
+        }
+        return normalized;
+    }
+
+    private boolean isAllowedTransition(String current, String target) {
+        if (current.equals(target)) {
+            return true;
+        }
+        Set<String> allowed = ALLOWED_TRANSITIONS.get(current);
+        return allowed != null && allowed.contains(target);
     }
 
     /**

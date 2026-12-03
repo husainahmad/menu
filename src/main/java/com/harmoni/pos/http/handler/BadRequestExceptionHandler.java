@@ -12,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.Locale;
 
@@ -55,6 +56,30 @@ public class BadRequestExceptionHandler {
 
     private static void logAsWarning(String message) {
         log.warn("BadRequest: {}", message);
+    }
+
+    /**
+     * Handles path/query parameters that cannot be converted to the expected type,
+     * such as a non-numeric id in the path. Without this, the catch-all 500
+     * handler would mask the caller's mistake.
+     *
+     * @param e the exception
+     * @return ResponseEntity with a 400 status
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<RestAPIResponse> methodArgumentTypeMismatch(MethodArgumentTypeMismatchException e) {
+        String message = "Invalid value for parameter '" + e.getName() + "'";
+
+        RestAPIResponse restAPIResponse = RestAPIResponse.builder()
+                .httpStatus(HttpStatus.BAD_REQUEST.value())
+                .timeStamp(System.currentTimeMillis())
+                .error(message)
+                .data(null)
+                .build();
+
+        logAsWarning(message);
+
+        return new ResponseEntity<>(restAPIResponse, HttpStatus.BAD_REQUEST);
     }
 
     /**

@@ -21,6 +21,12 @@ public class CustomizationDto {
     private Integer id;
 
     /**
+     * The brand this customization belongs to. Optional on create; when absent
+     * the caller's store brand is used.
+     */
+    private Integer brandId;
+
+    /**
      * The name of the customization.
      */
     @NotBlank(message = "{validation.customization.name.NotBlank}")
@@ -69,6 +75,7 @@ public class CustomizationDto {
     public Customization toEntity() {
         return new Customization()
                 .setId(id)
+                .setBrandId(brandId)
                 .setName(name)
                 .setDescription(description)
                 .setMinimumSelection(minimumSelection)
