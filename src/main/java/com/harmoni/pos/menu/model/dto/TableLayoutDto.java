@@ -1,5 +1,6 @@
 package com.harmoni.pos.menu.model.dto;
 
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 /**
@@ -14,6 +15,7 @@ import lombok.Data;
 public class TableLayoutDto {
 
     /** The table id. */
+    @NotNull(message = "{validation.table.id.NotNull}")
     private Integer id;
 
     /** Display name of the table. */

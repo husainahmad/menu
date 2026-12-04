@@ -63,6 +63,23 @@ public class TableController {
     }
 
     /**
+     * Updates the floor-plan layout (position and size) of one or more tables.
+     *
+     * @param layouts the tables' layout, name, capacity, active and shape
+     * @return ResponseEntity containing the number of updated tables
+     */
+    @PutMapping("/layout")
+    @PreAuthorize("hasAnyAuthority('table:edit', 'operation:write', 'rbac:manage')")
+    public ResponseEntity<RestAPIResponse> updateLayout(@Valid @RequestBody List<TableLayoutDto> layouts) {
+        int updated = tableService.updateLayout(layouts);
+        RestAPIResponse restAPIResponse = RestAPIResponse.builder()
+                .data(updated)
+                .httpStatus(HttpStatus.OK.value())
+                .build();
+        return new ResponseEntity<>(restAPIResponse, HttpStatus.OK);
+    }
+
+    /**
      * Retrieves all Tables.
      *
      * @return ResponseEntity containing the list of tables
