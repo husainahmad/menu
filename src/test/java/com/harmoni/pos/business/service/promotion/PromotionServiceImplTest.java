@@ -9,11 +9,13 @@ import com.harmoni.pos.menu.mapper.PromotionScopeMapper;
 import com.harmoni.pos.menu.mapper.PromotionSpecialPriceMapper;
 import com.harmoni.pos.menu.mapper.PromotionTargetMapper;
 import com.harmoni.pos.menu.model.Promotion;
+import com.harmoni.pos.menu.model.PromotionScopeType;
 import com.harmoni.pos.menu.model.PromotionStatus;
 import com.harmoni.pos.menu.model.PromotionTargetType;
 import com.harmoni.pos.menu.model.PromotionType;
 import com.harmoni.pos.menu.model.dto.PromotionRuleDto;
 import com.harmoni.pos.menu.model.dto.PromotionScheduleDto;
+import com.harmoni.pos.menu.model.dto.PromotionScopeDto;
 import com.harmoni.pos.menu.model.dto.PromotionSpecialPriceDto;
 import com.harmoni.pos.menu.model.dto.PromotionTargetDto;
 import com.harmoni.pos.menu.model.dto.add.PromotionAddDto;
@@ -193,6 +195,10 @@ class PromotionServiceImplTest {
         specialPrice.setSkuId(1L);
         specialPrice.setSpecialPrice(new BigDecimal("9000.00"));
         addDto.setSpecialPriceDtos(List.of(specialPrice));
+        PromotionScopeDto scope = new PromotionScopeDto();
+        scope.setScopeType(PromotionScopeType.BRAND);
+        scope.setScopeId(9L);
+        addDto.setScopeDtos(List.of(scope));
 
         when(promotionMapper.selectByCode("HAPPY10")).thenReturn(null);
         when(promotionMapper.insert(any(Promotion.class))).thenAnswer(invocation -> {
@@ -212,6 +218,9 @@ class PromotionServiceImplTest {
                 && rows.get(0).getPromotionId() == 7L));
         verify(promotionSpecialPriceMapper).insertOrUpdateBatch(argThat(rows -> rows.size() == 1
                 && rows.get(0).getPromotionId() == 7L));
+        verify(promotionScopeMapper).insertBatch(argThat(rows -> rows.size() == 1
+                && rows.get(0).getPromotionId() == 7L
+                && rows.get(0).getCreatedAt() != null));
     }
 
     @Test
@@ -225,6 +234,7 @@ class PromotionServiceImplTest {
         verify(promotionTargetMapper, never()).insertBatch(anyList());
         verify(promotionRuleMapper, never()).insertBatch(anyList());
         verify(promotionSpecialPriceMapper, never()).insertOrUpdateBatch(anyList());
+        verify(promotionScopeMapper, never()).insertBatch(anyList());
     }
 
     @Test

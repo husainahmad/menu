@@ -514,9 +514,13 @@ public class PromotionServiceImpl implements PromotionService {
             return;
         }
         List<PromotionScope> scopes = new ArrayList<>(dtos.size());
+        Date now = new Date();
         dtos.forEach(dto -> {
             PromotionScope scope = dto.toPromotionScope();
             scope.setPromotionId(promotionId);
+            // promotion_scope.created_at is NOT NULL with no database default, and the
+            // mapper writes what the entity carries, so the row has to be stamped here.
+            scope.setCreatedAt(now);
             scopes.add(scope);
         });
         promotionScopeMapper.insertBatch(scopes);
