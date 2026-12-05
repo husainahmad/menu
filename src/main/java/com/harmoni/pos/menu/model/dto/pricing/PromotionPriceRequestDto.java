@@ -27,4 +27,10 @@ public class PromotionPriceRequestDto {
     @NotNull(message = "{validation.promotionPrice.context.NotNull}")
     @Valid
     private PromotionContextDto context;
+
+    /**
+     * A validated customer loyalty voucher. Only accepted on the internal pricing
+     * endpoint; the public POS endpoint clears it.
+     */
+    private VoucherBenefitDto benefit;
 }

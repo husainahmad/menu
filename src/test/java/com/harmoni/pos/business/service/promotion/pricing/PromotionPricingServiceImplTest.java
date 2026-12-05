@@ -12,6 +12,7 @@ import com.harmoni.pos.menu.model.dto.pricing.CartLineDto;
 import com.harmoni.pos.menu.model.dto.pricing.PromotionContextDto;
 import com.harmoni.pos.menu.model.dto.pricing.PromotionPriceRequestDto;
 import com.harmoni.pos.menu.model.dto.pricing.PromotionPriceResponseDto;
+import com.harmoni.pos.menu.model.dto.pricing.VoucherBenefitDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -129,6 +130,28 @@ class PromotionPricingServiceImplTest {
         assertEquals(DiscountType.PERCENTAGE, discount.getDiscountType());
         assertEquals(TargetMatch.SKU, discount.getTargetMatch());
         assertEquals(new BigDecimal("2.00"), discount.getDiscountAmount());
+    }
+
+    @Test
+    void price_shouldApplyAValidatedVoucherOnThePostPromotionNet() {
+        when(promotionEngine.evaluate(anyList(), any())).thenReturn(List.of(
+                new DiscountOutcome(null, new BigDecimal("100.00"), List.of(applied("20.00")))));
+        PromotionPriceRequestDto request = request(List.of(line(0, "100.00", "1")));
+        VoucherBenefitDto benefit = new VoucherBenefitDto();
+        benefit.setCode("LOYAL-1");
+        benefit.setName("Loyalty reward");
+        benefit.setDiscountType(DiscountType.PERCENTAGE);
+        benefit.setDiscountValue(new BigDecimal("10"));
+        request.setBenefit(benefit);
+
+        PromotionPriceResponseDto result = pricingService.price(request);
+
+        assertEquals(new BigDecimal("20.00"), result.getLines().get(0).getDiscounts().get(0).getDiscountAmount());
+        assertEquals(new BigDecimal("8.00"), result.getLines().get(0).getDiscounts().get(1).getDiscountAmount());
+        assertEquals(DiscountType.VOUCHER, result.getLines().get(0).getDiscounts().get(1).getDiscountType());
+        assertEquals("LOYAL-1", result.getLines().get(0).getDiscounts().get(1).getPromotionCode());
+        assertEquals(new BigDecimal("28.00"), result.getTotalDiscount());
+        assertEquals(new BigDecimal("72.00"), result.getTotalNet());
     }
 
     @Test

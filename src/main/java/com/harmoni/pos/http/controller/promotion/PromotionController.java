@@ -219,6 +219,8 @@ public class PromotionController {
     @PostMapping("/price")
     @PreAuthorize("hasAnyAuthority('menu:view', 'catalog:read', 'order:view', 'terminal:view', 'availability:view', 'rbac:manage')")
     public ResponseEntity<RestAPIResponse> price(@Valid @RequestBody PromotionPriceRequestDto request) {
+        // A POS client must never be able to inject a customer voucher benefit.
+        request.setBenefit(null);
         RestAPIResponse restAPIResponse = RestAPIResponse.builder()
                 .httpStatus(HttpStatus.OK.value())
                 .data(promotionPricingService.price(request))
