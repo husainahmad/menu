@@ -57,6 +57,7 @@ public class ProductServiceImpl implements ProductService {
     private final UserService userService;
     private final StoreTierService storeTierService;
     private final CustomizationOptionTierPriceMapper customizationOptionTierPriceMapper;
+    private final InventoryMapper inventoryMapper;
 
     /**
      * Creates a new product, including any SKU and customization configuration.
@@ -90,7 +91,8 @@ public class ProductServiceImpl implements ProductService {
         User user = userService.selectByUsername(username);
         StoreTier storeTier = storeTierService.selectByStoreId(user.getStoreId());
         List<Product> products = productMapper.selectByCategoryIdPrice(categoryId, storeTier.getTierPriceId());
-        return attachCustomizations(products, storeTier.getTierPriceId());
+        return enrichAvailability(attachCustomizations(products, storeTier.getTierPriceId()),
+                user.getStoreId());
     }
 
     /**
@@ -121,7 +123,8 @@ public class ProductServiceImpl implements ProductService {
             nextCursor = last == null ? null : last.getId();
         }
         return new ProductPage()
-                .setProducts(attachCustomizations(page, storeTier.getTierPriceId()))
+                .setProducts(enrichAvailability(attachCustomizations(page, storeTier.getTierPriceId()),
+                        user.getStoreId()))
                 .setHasMore(hasMore)
                 .setNextCursor(nextCursor);
     }
@@ -233,7 +236,7 @@ public class ProductServiceImpl implements ProductService {
         List<Integer> productIds = products.stream()
                 .map(Product::getId)
                 .filter(id -> !ObjectUtils.isEmpty(id))
-                .collect(Collectors.toList());
+                .toList();
 
         if (ObjectUtils.isEmpty(productIds)) {
             return products;
@@ -268,7 +271,7 @@ public class ProductServiceImpl implements ProductService {
                 .map(Product::getId)
                 .filter(id -> !ObjectUtils.isEmpty(id))
                 .distinct()
-                .collect(Collectors.toList());
+                .toList();
 
         if (ObjectUtils.isEmpty(productIds)) {
             return products;
@@ -282,7 +285,7 @@ public class ProductServiceImpl implements ProductService {
                 .map(ProductCustomization::getCustomizationId)
                 .filter(id -> !ObjectUtils.isEmpty(id))
                 .distinct()
-                .collect(Collectors.toList());
+                .toList();
 
         Map<Integer, Customization> customizationsById = ObjectUtils.isEmpty(customizationIds)
                 ? Collections.emptyMap()
@@ -297,7 +300,7 @@ public class ProductServiceImpl implements ProductService {
                     .map(CustomizationOption::getId)
                     .filter(id -> !ObjectUtils.isEmpty(id))
                     .distinct()
-                    .collect(Collectors.toList());
+                    .toList();
 
             if (!optionIds.isEmpty()) {
                 List<CustomizationOptionTierPrice> tierPrices = (tierId == null)
@@ -321,6 +324,135 @@ public class ProductServiceImpl implements ProductService {
                 customizationsById)));
 
         return products;
+    }
+
+    /**
+     * Attaches store-level availability to the SKUs and customization options in the
+     * product page. A missing or untracked stock row means the item is always sellable.
+     */
+    private List<Product> enrichAvailability(List<Product> products, Integer storeId) {
+        if (ObjectUtils.isEmpty(products) || storeId == null) {
+            return products;
+        }
+        String policy = inventoryMapper.selectOversellPolicy(storeId);
+        Map<Integer, InventoryStock> skuStocks =
+                stocks(storeId, InventoryItemType.SKU, skuIds(products));
+        Map<Integer, InventoryStock> optionStocks =
+                stocks(storeId, InventoryItemType.CUSTOMIZATION_OPTION, optionIds(products));
+
+        products.stream()
+                .filter(Objects::nonNull)
+                .forEach(product -> {
+                    applySkuAvailability(product, policy, skuStocks);
+                    applyOptionAvailability(product, policy, optionStocks);
+                });
+        return products;
+    }
+
+    private static List<Integer> skuIds(List<Product> products) {
+        return products.stream()
+                .filter(Objects::nonNull)
+                .map(Product::getSkus)
+                .filter(Objects::nonNull)
+                .flatMap(List::stream)
+                .filter(Objects::nonNull)
+                .map(Sku::getId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+    }
+
+    private static List<Integer> optionIds(List<Product> products) {
+        return products.stream()
+                .filter(Objects::nonNull)
+                .map(Product::getCustomizations)
+                .filter(Objects::nonNull)
+                .flatMap(List::stream)
+                .filter(Objects::nonNull)
+                .map(Customization::getCustomizationOptions)
+                .filter(Objects::nonNull)
+                .flatMap(List::stream)
+                .filter(Objects::nonNull)
+                .map(CustomizationOption::getId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+    }
+
+    private Map<Integer, InventoryStock> stocks(Integer storeId, InventoryItemType itemType,
+                                                List<Integer> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return inventoryMapper.selectStocks(storeId, itemType, ids).stream()
+                .collect(Collectors.toMap(InventoryStock::getItemId, stock -> stock, (a, b) -> a));
+    }
+
+    private static void applySkuAvailability(Product product, String policy,
+                                             Map<Integer, InventoryStock> stocks) {
+        boolean anyOrderable = false;
+        boolean anySku = false;
+        boolean allOutOfStock = true;
+        for (Sku sku : nullSafe(product.getSkus())) {
+            if (sku == null) {
+                continue;
+            }
+            anySku = true;
+            applyStock(stocks.get(sku.getId()), policy,
+                    sku::setTrackInventory, sku::setAvailableQuantity,
+                    sku::setOutOfStock, sku::setOrderable, sku::setBackorderAllowed);
+            anyOrderable |= Boolean.TRUE.equals(sku.getOrderable());
+            allOutOfStock &= Boolean.TRUE.equals(sku.getOutOfStock());
+        }
+        product.setOutOfStock(anySku && allOutOfStock);
+        product.setOrderable(!anySku || anyOrderable);
+    }
+
+    private static void applyOptionAvailability(Product product, String policy,
+                                                Map<Integer, InventoryStock> stocks) {
+        for (Customization customization : nullSafe(product.getCustomizations())) {
+            if (customization == null) {
+                continue;
+            }
+            for (CustomizationOption option : nullSafe(customization.getCustomizationOptions())) {
+                if (option == null) {
+                    continue;
+                }
+                applyStock(stocks.get(option.getId()), policy,
+                        option::setTrackInventory, option::setAvailableQuantity,
+                        option::setOutOfStock, option::setOrderable, option::setBackorderAllowed);
+            }
+        }
+    }
+
+    private static <T> List<T> nullSafe(List<T> values) {
+        return values == null ? List.of() : values;
+    }
+
+    private static void applyStock(InventoryStock stock, String policy,
+                                   java.util.function.Consumer<Boolean> tracked,
+                                   java.util.function.Consumer<BigDecimal> available,
+                                   java.util.function.Consumer<Boolean> outOfStock,
+                                   java.util.function.Consumer<Boolean> orderable,
+                                   java.util.function.Consumer<Boolean> backorderAllowed) {
+        if (stock == null || !Boolean.TRUE.equals(stock.getTracked())) {
+            tracked.accept(false);
+            available.accept(null);
+            outOfStock.accept(false);
+            orderable.accept(true);
+            backorderAllowed.accept(false);
+            return;
+        }
+        boolean allow = stock.getAllowBackorder() != null
+                ? stock.getAllowBackorder()
+                : OversellPolicy.ALLOW.name().equals(policy);
+        BigDecimal quantity = stock.availableQuantity();
+        tracked.accept(true);
+        available.accept(quantity);
+        boolean empty = quantity.signum() <= 0;
+        outOfStock.accept(empty);
+        backorderAllowed.accept(allow);
+        orderable.accept(allow || !empty);
     }
 
     /**
@@ -349,7 +481,7 @@ public class ProductServiceImpl implements ProductService {
                 .map(byId::get)
                 .filter(Objects::nonNull)
                 .map(customization -> withEffectiveRules(linkFor(links, customization), customization))
-                .collect(Collectors.toList());
+                .toList();
     }
 
     /**
@@ -404,7 +536,7 @@ public class ProductServiceImpl implements ProductService {
         List<Integer> distinctIds = customizationIds.stream()
                 .filter(id -> !ObjectUtils.isEmpty(id))
                 .distinct()
-                .collect(Collectors.toList());
+                .toList();
 
         if (distinctIds.isEmpty()) {
             return;

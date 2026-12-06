@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
+import java.math.BigDecimal;
 import java.util.Date;
 import java.util.List;
 
@@ -38,4 +39,14 @@ public class CustomizationOption {
     private Date updatedAt;
     private Date deletedAt;
     private Boolean isDeleted;
+
+    /**
+     * Inventory fields resolved for the caller's store. Null/absent means the
+     * option is not tracked and is always sellable.
+     */
+    private Boolean trackInventory;
+    private BigDecimal availableQuantity;
+    private Boolean outOfStock;
+    private Boolean orderable;
+    private Boolean backorderAllowed;
 }

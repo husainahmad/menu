@@ -32,4 +32,21 @@ public class ValidateOrderItemsRequest {
     @NotEmpty(message = "{validation.orderValidation.items.NotEmpty}")
     @Valid
     private List<ValidateOrderItemRequest> items = new ArrayList<>();
+
+    /**
+     * The order number to hold stock against. Required when {@link #reserveStock}
+     * is true.
+     */
+    private String orderNo;
+
+    /**
+     * Appended batch number for a reservation, zero for a new order.
+     */
+    private Integer batchNo = 0;
+
+    /**
+     * When true this call validates and reserves in one menu transaction.
+     * Quote/print paths leave it false.
+     */
+    private boolean reserveStock;
 }

@@ -60,6 +60,9 @@ class ProductServiceImplTest {
     private com.harmoni.pos.menu.mapper.CustomizationOptionTierPriceMapper customizationOptionTierPriceMapper;
 
     @Mock
+    private com.harmoni.pos.menu.mapper.InventoryMapper inventoryMapper;
+
+    @Mock
     private ProductCustomizationService productCustomizationService;
 
     @Mock

@@ -1,0 +1,445 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.harmoni.pos.menu.mapper.InventoryMapper">
+
+  <resultMap id="StockResultMap" type="com.harmoni.pos.menu.model.InventoryStock">
+    <id column="stock_id" jdbcType="BIGINT" property="id"/>
+    <result column="stock_store_id" jdbcType="INTEGER" property="storeId"/>
+    <result column="stock_item_type" jdbcType="VARCHAR" property="itemType"/>
+    <result column="stock_item_id" jdbcType="INTEGER" property="itemId"/>
+    <result column="stock_tracked" jdbcType="BOOLEAN" property="tracked"/>
+    <result column="stock_quantity" jdbcType="DECIMAL" property="quantity"/>
+    <result column="stock_reserved_quantity" jdbcType="DECIMAL" property="reservedQuantity"/>
+    <result column="stock_reorder_level" jdbcType="DECIMAL" property="reorderLevel"/>
+    <result column="stock_allow_backorder" jdbcType="BOOLEAN" property="allowBackorder"/>
+    <result column="stock_version" jdbcType="INTEGER" property="version"/>
+    <result column="stock_updated_at" jdbcType="TIMESTAMP" property="updatedAt"/>
+    <result column="stock_updated_by" jdbcType="VARCHAR" property="updatedBy"/>
+  </resultMap>
+
+  <resultMap id="ReservationResultMap" type="com.harmoni.pos.menu.model.StockReservation">
+    <id column="reservation_id" jdbcType="BIGINT" property="id"/>
+    <result column="reservation_order_no" jdbcType="VARCHAR" property="orderNo"/>
+    <result column="reservation_batch_no" jdbcType="INTEGER" property="batchNo"/>
+    <result column="reservation_store_id" jdbcType="INTEGER" property="storeId"/>
+    <result column="reservation_item_type" jdbcType="VARCHAR" property="itemType"/>
+    <result column="reservation_item_id" jdbcType="INTEGER" property="itemId"/>
+    <result column="reservation_quantity" jdbcType="DECIMAL" property="quantity"/>
+    <result column="reservation_status" jdbcType="VARCHAR" property="status"/>
+    <result column="reservation_backorder" jdbcType="BOOLEAN" property="backorder"/>
+    <result column="reservation_expires_at" jdbcType="TIMESTAMP" property="expiresAt"/>
+    <result column="reservation_created_at" jdbcType="TIMESTAMP" property="createdAt"/>
+    <result column="reservation_updated_at" jdbcType="TIMESTAMP" property="updatedAt"/>
+  </resultMap>
+
+  <resultMap id="MovementResultMap" type="com.harmoni.pos.menu.model.StockMovement">
+    <id column="movement_id" jdbcType="BIGINT" property="id"/>
+    <result column="movement_store_id" jdbcType="INTEGER" property="storeId"/>
+    <result column="movement_item_type" jdbcType="VARCHAR" property="itemType"/>
+    <result column="movement_item_id" jdbcType="INTEGER" property="itemId"/>
+    <result column="movement_type" jdbcType="VARCHAR" property="movementType"/>
+    <result column="movement_quantity_delta" jdbcType="DECIMAL" property="quantityDelta"/>
+    <result column="movement_quantity_after" jdbcType="DECIMAL" property="quantityAfter"/>
+    <result column="movement_reference_type" jdbcType="VARCHAR" property="referenceType"/>
+    <result column="movement_reference_id" jdbcType="VARCHAR" property="referenceId"/>
+    <result column="movement_reason" jdbcType="VARCHAR" property="reason"/>
+    <result column="movement_note" jdbcType="VARCHAR" property="note"/>
+    <result column="movement_created_at" jdbcType="TIMESTAMP" property="createdAt"/>
+    <result column="movement_created_by" jdbcType="VARCHAR" property="createdBy"/>
+  </resultMap>
+
+  <resultMap id="ItemViewResultMap" type="com.harmoni.pos.menu.model.InventoryItemView">
+    <result column="item_type" jdbcType="VARCHAR" property="itemType"/>
+    <result column="item_id" jdbcType="INTEGER" property="itemId"/>
+    <result column="item_name" jdbcType="VARCHAR" property="itemName"/>
+    <result column="group_name" jdbcType="VARCHAR" property="groupName"/>
+    <result column="stock_id" jdbcType="BIGINT" property="stockId"/>
+    <result column="tracked" jdbcType="BOOLEAN" property="tracked"/>
+    <result column="quantity" jdbcType="DECIMAL" property="quantity"/>
+    <result column="reserved_quantity" jdbcType="DECIMAL" property="reservedQuantity"/>
+    <result column="reorder_level" jdbcType="DECIMAL" property="reorderLevel"/>
+    <result column="allow_backorder" jdbcType="BOOLEAN" property="allowBackorderOverride"/>
+  </resultMap>
+
+  <select id="selectStock" resultMap="StockResultMap">
+    SELECT stock.id AS stock_id,
+           stock.store_id AS stock_store_id,
+           stock.item_type AS stock_item_type,
+           stock.item_id AS stock_item_id,
+           stock.tracked AS stock_tracked,
+           stock.quantity AS stock_quantity,
+           stock.reserved_quantity AS stock_reserved_quantity,
+           stock.reorder_level AS stock_reorder_level,
+           stock.allow_backorder AS stock_allow_backorder,
+           stock.version AS stock_version,
+           stock.updated_at AS stock_updated_at,
+           stock.updated_by AS stock_updated_by
+    FROM inventory_stock stock
+    WHERE stock.store_id = #{storeId}
+      AND stock.item_type = #{itemType}
+      AND stock.item_id = #{itemId}
+  </select>
+
+  <select id="selectStocks" resultMap="StockResultMap">
+    SELECT stock.id AS stock_id,
+           stock.store_id AS stock_store_id,
+           stock.item_type AS stock_item_type,
+           stock.item_id AS stock_item_id,
+           stock.tracked AS stock_tracked,
+           stock.quantity AS stock_quantity,
+           stock.reserved_quantity AS stock_reserved_quantity,
+           stock.reorder_level AS stock_reorder_level,
+           stock.allow_backorder AS stock_allow_backorder,
+           stock.version AS stock_version,
+           stock.updated_at AS stock_updated_at,
+           stock.updated_by AS stock_updated_by
+    FROM inventory_stock stock
+    WHERE stock.store_id = #{storeId}
+      AND stock.item_type = #{itemType}
+      AND stock.item_id IN
+      <foreach item="id" collection="ids" open="(" separator="," close=")">
+        #{id}
+      </foreach>
+  </select>
+
+  <select id="selectOversellPolicy" resultType="java.lang.String">
+    SELECT store.oversell_policy
+    FROM stores store
+    WHERE store.id = #{storeId}
+  </select>
+
+  <update id="updateOversellPolicy">
+    UPDATE stores
+    SET oversell_policy = #{policy}
+    WHERE id = #{storeId}
+  </update>
+
+  <insert id="upsertStock" parameterType="com.harmoni.pos.menu.model.InventoryStock">
+    INSERT INTO inventory_stock
+      (store_id, item_type, item_id, tracked, quantity, reserved_quantity,
+       reorder_level, allow_backorder, version, updated_by)
+    VALUES
+      (#{stock.storeId}, #{stock.itemType}, #{stock.itemId}, #{stock.tracked},
+       #{stock.quantity}, #{stock.reservedQuantity}, #{stock.reorderLevel},
+       #{stock.allowBackorder}, 0, #{stock.updatedBy})
+    ON DUPLICATE KEY UPDATE
+      tracked = VALUES(tracked),
+      quantity = VALUES(quantity),
+      reorder_level = VALUES(reorder_level),
+      allow_backorder = VALUES(allow_backorder),
+      updated_by = VALUES(updated_by),
+      version = version + 1
+  </insert>
+
+  <update id="applyDelta">
+    UPDATE inventory_stock
+    SET quantity = quantity + #{delta},
+        version = version + 1,
+        updated_by = #{updatedBy}
+    WHERE id = #{id}
+  </update>
+
+  <update id="setQuantity">
+    UPDATE inventory_stock
+    SET quantity = #{quantity},
+        version = version + 1,
+        updated_by = #{updatedBy}
+    WHERE id = #{id}
+  </update>
+
+  <update id="reserveIfAvailable">
+    UPDATE inventory_stock
+    SET reserved_quantity = reserved_quantity + #{quantity},
+        version = version + 1
+    WHERE id = #{id}
+      AND tracked = 1
+      AND quantity - reserved_quantity &gt;= #{quantity}
+  </update>
+
+  <update id="reserveUnconditionally">
+    UPDATE inventory_stock
+    SET reserved_quantity = reserved_quantity + #{quantity},
+        version = version + 1
+    WHERE id = #{id}
+      AND tracked = 1
+  </update>
+
+  <update id="releaseReserved">
+    UPDATE inventory_stock
+    SET reserved_quantity = GREATEST(reserved_quantity - #{quantity}, 0),
+        version = version + 1
+    WHERE id = #{id}
+  </update>
+
+  <update id="commitReserved">
+    UPDATE inventory_stock
+    SET quantity = quantity - #{quantity},
+        reserved_quantity = GREATEST(reserved_quantity - #{quantity}, 0),
+        version = version + 1
+    WHERE id = #{id}
+  </update>
+
+  <update id="restock">
+    UPDATE inventory_stock
+    SET quantity = quantity + #{quantity},
+        version = version + 1
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectReservation" resultMap="ReservationResultMap">
+    SELECT reservation.id AS reservation_id,
+           reservation.order_no AS reservation_order_no,
+           reservation.batch_no AS reservation_batch_no,
+           reservation.store_id AS reservation_store_id,
+           reservation.item_type AS reservation_item_type,
+           reservation.item_id AS reservation_item_id,
+           reservation.quantity AS reservation_quantity,
+           reservation.status AS reservation_status,
+           reservation.backorder AS reservation_backorder,
+           reservation.expires_at AS reservation_expires_at,
+           reservation.created_at AS reservation_created_at,
+           reservation.updated_at AS reservation_updated_at
+    FROM stock_reservations reservation
+    WHERE reservation.order_no = #{orderNo}
+      AND reservation.batch_no = #{batchNo}
+      AND reservation.item_type = #{itemType}
+      AND reservation.item_id = #{itemId}
+  </select>
+
+  <select id="selectByOrder" resultMap="ReservationResultMap">
+    SELECT reservation.id AS reservation_id,
+           reservation.order_no AS reservation_order_no,
+           reservation.batch_no AS reservation_batch_no,
+           reservation.store_id AS reservation_store_id,
+           reservation.item_type AS reservation_item_type,
+           reservation.item_id AS reservation_item_id,
+           reservation.quantity AS reservation_quantity,
+           reservation.status AS reservation_status,
+           reservation.backorder AS reservation_backorder,
+           reservation.expires_at AS reservation_expires_at,
+           reservation.created_at AS reservation_created_at,
+           reservation.updated_at AS reservation_updated_at
+    FROM stock_reservations reservation
+    WHERE reservation.order_no = #{orderNo}
+    ORDER BY reservation.id
+  </select>
+
+  <select id="selectByOrderAndBatch" resultMap="ReservationResultMap">
+    SELECT reservation.id AS reservation_id,
+           reservation.order_no AS reservation_order_no,
+           reservation.batch_no AS reservation_batch_no,
+           reservation.store_id AS reservation_store_id,
+           reservation.item_type AS reservation_item_type,
+           reservation.item_id AS reservation_item_id,
+           reservation.quantity AS reservation_quantity,
+           reservation.status AS reservation_status,
+           reservation.backorder AS reservation_backorder,
+           reservation.expires_at AS reservation_expires_at,
+           reservation.created_at AS reservation_created_at,
+           reservation.updated_at AS reservation_updated_at
+    FROM stock_reservations reservation
+    WHERE reservation.order_no = #{orderNo}
+      AND reservation.batch_no = #{batchNo}
+    ORDER BY reservation.id
+  </select>
+
+  <insert id="insertReservation" parameterType="com.harmoni.pos.menu.model.StockReservation"
+          useGeneratedKeys="true" keyProperty="reservation.id" keyColumn="id">
+    INSERT INTO stock_reservations
+      (order_no, batch_no, store_id, item_type, item_id, quantity, status,
+       backorder, expires_at, created_at, updated_at)
+    VALUES
+      (#{reservation.orderNo}, #{reservation.batchNo}, #{reservation.storeId},
+       #{reservation.itemType}, #{reservation.itemId}, #{reservation.quantity},
+       #{reservation.status}, #{reservation.backorder}, #{reservation.expiresAt},
+       NOW(), NOW())
+  </insert>
+
+  <update id="updateReservationStatus">
+    UPDATE stock_reservations
+    SET status = #{status},
+        updated_at = NOW()
+    WHERE id = #{id}
+  </update>
+
+  <insert id="insertMovement" parameterType="com.harmoni.pos.menu.model.StockMovement"
+          useGeneratedKeys="true" keyProperty="movement.id" keyColumn="id">
+    INSERT INTO stock_movements
+      (store_id, item_type, item_id, movement_type, quantity_delta, quantity_after,
+       reference_type, reference_id, reason, note, created_at, created_by)
+    VALUES
+      (#{movement.storeId}, #{movement.itemType}, #{movement.itemId},
+       #{movement.movementType}, #{movement.quantityDelta}, #{movement.quantityAfter},
+       #{movement.referenceType}, #{movement.referenceId}, #{movement.reason},
+       #{movement.note}, NOW(), #{movement.createdBy})
+  </insert>
+
+  <select id="selectMovements" resultMap="MovementResultMap">
+    SELECT movement.id AS movement_id,
+           movement.store_id AS movement_store_id,
+           movement.item_type AS movement_item_type,
+           movement.item_id AS movement_item_id,
+           movement.movement_type AS movement_type,
+           movement.quantity_delta AS movement_quantity_delta,
+           movement.quantity_after AS movement_quantity_after,
+           movement.reference_type AS movement_reference_type,
+           movement.reference_id AS movement_reference_id,
+           movement.reason AS movement_reason,
+           movement.note AS movement_note,
+           movement.created_at AS movement_created_at,
+           movement.created_by AS movement_created_by
+    FROM stock_movements movement
+    WHERE movement.store_id = #{storeId}
+    <if test="itemType != null">
+      AND movement.item_type = #{itemType}
+    </if>
+    <if test="itemId != null">
+      AND movement.item_id = #{itemId}
+    </if>
+    ORDER BY movement.created_at DESC, movement.id DESC
+    LIMIT #{limit}
+  </select>
+
+  <select id="selectInventoryPage" resultMap="ItemViewResultMap">
+    SELECT item.*
+    FROM (
+      SELECT 'SKU' AS item_type,
+             sku.id AS item_id,
+             sku.name AS item_name,
+             product.name AS group_name,
+             stock.id AS stock_id,
+             COALESCE(stock.tracked, 0) AS tracked,
+             COALESCE(stock.quantity, 0) AS quantity,
+             COALESCE(stock.reserved_quantity, 0) AS reserved_quantity,
+             COALESCE(stock.reorder_level, 0) AS reorder_level,
+             stock.allow_backorder AS allow_backorder
+      FROM skus sku
+      JOIN products product ON product.id = sku.product_id
+      JOIN categories category ON category.id = product.category_id
+      JOIN stores store ON store.id = #{storeId}
+      JOIN chains chain ON chain.id = store.chain_id
+      LEFT JOIN store_tiers store_tier ON store_tier.store_id = store.id
+      LEFT JOIN inventory_stock stock
+        ON stock.store_id = store.id
+       AND stock.item_type = 'SKU'
+       AND stock.item_id = sku.id
+      WHERE category.brand_id = chain.brand_id
+        AND (sku.is_deleted = 0 OR sku.is_deleted IS NULL)
+        AND (product.is_deleted = 0 OR product.is_deleted IS NULL)
+        AND EXISTS (
+          SELECT 1
+          FROM sku_tier_prices price
+          WHERE price.sku_id = sku.id
+            AND price.tier_id = store_tier.tier_price_id
+        )
+      UNION ALL
+      SELECT 'CUSTOMIZATION_OPTION' AS item_type,
+             option_row.id AS item_id,
+             option_row.name AS item_name,
+             customization.name AS group_name,
+             stock.id AS stock_id,
+             COALESCE(stock.tracked, 0) AS tracked,
+             COALESCE(stock.quantity, 0) AS quantity,
+             COALESCE(stock.reserved_quantity, 0) AS reserved_quantity,
+             COALESCE(stock.reorder_level, 0) AS reorder_level,
+             stock.allow_backorder AS allow_backorder
+      FROM customization_options option_row
+      JOIN customizations customization ON customization.id = option_row.customization_id
+      JOIN stores store ON store.id = #{storeId}
+      JOIN chains chain ON chain.id = store.chain_id
+      LEFT JOIN inventory_stock stock
+        ON stock.store_id = store.id
+       AND stock.item_type = 'CUSTOMIZATION_OPTION'
+       AND stock.item_id = option_row.id
+      WHERE customization.brand_id = chain.brand_id
+        AND (option_row.is_deleted = 0 OR option_row.is_deleted IS NULL)
+        AND (customization.is_deleted = 0 OR customization.is_deleted IS NULL)
+    ) item
+    WHERE 1 = 1
+    <if test="itemType != null">
+      AND item.item_type = #{itemType}
+    </if>
+    <if test="search != null and search != ''">
+      AND (LOWER(item.item_name) LIKE CONCAT('%', LOWER(#{search}), '%')
+           OR LOWER(item.group_name) LIKE CONCAT('%', LOWER(#{search}), '%'))
+    </if>
+    <if test="status != null and status != ''">
+      AND (
+        CASE
+          WHEN item.tracked = 0 THEN 'UNTRACKED'
+          WHEN item.quantity - item.reserved_quantity &lt;= 0 THEN
+            CASE WHEN COALESCE(item.allow_backorder, #{policyAllow}) = 1
+                 THEN 'BACKORDER' ELSE 'OUT_OF_STOCK' END
+          WHEN item.reorder_level &gt; 0
+               AND item.quantity - item.reserved_quantity &lt;= item.reorder_level THEN 'LOW_STOCK'
+          ELSE 'OK'
+        END
+      ) = #{status}
+    </if>
+    <if test="afterType != null">
+      AND (item.item_type &gt; #{afterType}
+           OR (item.item_type = #{afterType} AND item.item_id &gt; #{afterId}))
+    </if>
+    ORDER BY item.item_type, item.item_id
+    LIMIT #{limit}
+  </select>
+
+  <select id="selectSkuInventory" resultMap="ItemViewResultMap">
+    SELECT 'SKU' AS item_type,
+           sku.id AS item_id,
+           sku.name AS item_name,
+           product.name AS group_name,
+           stock.id AS stock_id,
+           COALESCE(stock.tracked, 0) AS tracked,
+           COALESCE(stock.quantity, 0) AS quantity,
+           COALESCE(stock.reserved_quantity, 0) AS reserved_quantity,
+           COALESCE(stock.reorder_level, 0) AS reorder_level,
+           stock.allow_backorder AS allow_backorder
+    FROM skus sku
+    JOIN products product ON product.id = sku.product_id
+    JOIN categories category ON category.id = product.category_id
+    JOIN stores store ON store.id = #{storeId}
+    JOIN chains chain ON chain.id = store.chain_id
+    LEFT JOIN store_tiers store_tier ON store_tier.store_id = store.id
+    LEFT JOIN inventory_stock stock
+      ON stock.store_id = store.id
+     AND stock.item_type = 'SKU'
+     AND stock.item_id = sku.id
+    WHERE category.brand_id = chain.brand_id
+      AND (sku.is_deleted = 0 OR sku.is_deleted IS NULL)
+      AND (product.is_deleted = 0 OR product.is_deleted IS NULL)
+      AND EXISTS (
+        SELECT 1
+        FROM sku_tier_prices price
+        WHERE price.sku_id = sku.id
+          AND price.tier_id = store_tier.tier_price_id
+      )
+    ORDER BY product.name, sku.name
+  </select>
+
+  <select id="selectOptionInventory" resultMap="ItemViewResultMap">
+    SELECT 'CUSTOMIZATION_OPTION' AS item_type,
+           option_row.id AS item_id,
+           option_row.name AS item_name,
+           customization.name AS group_name,
+           stock.id AS stock_id,
+           COALESCE(stock.tracked, 0) AS tracked,
+           COALESCE(stock.quantity, 0) AS quantity,
+           COALESCE(stock.reserved_quantity, 0) AS reserved_quantity,
+           COALESCE(stock.reorder_level, 0) AS reorder_level,
+           stock.allow_backorder AS allow_backorder
+    FROM customization_options option_row
+    JOIN customizations customization ON customization.id = option_row.customization_id
+    JOIN stores store ON store.id = #{storeId}
+    JOIN chains chain ON chain.id = store.chain_id
+    LEFT JOIN inventory_stock stock
+      ON stock.store_id = store.id
+     AND stock.item_type = 'CUSTOMIZATION_OPTION'
+     AND stock.item_id = option_row.id
+    WHERE customization.brand_id = chain.brand_id
+      AND (option_row.is_deleted = 0 OR option_row.is_deleted IS NULL)
+      AND (customization.is_deleted = 0 OR customization.is_deleted IS NULL)
+    ORDER BY customization.name, option_row.name
+  </select>
+
+</mapper>

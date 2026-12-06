@@ -59,6 +59,16 @@ public class Product {
     private ProductImage productImage;
 
     /**
+     * True when every SKU is tracked and none is orderable at the caller's store.
+     */
+    private Boolean outOfStock;
+
+    /**
+     * True when at least one SKU is orderable, or when no SKU is tracked.
+     */
+    private Boolean orderable;
+
+    /**
      * Indicates if the product is deleted.
      */
     private Boolean deleted;
