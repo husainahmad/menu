@@ -27,6 +27,7 @@
     <association property="chain" javaType="com.harmoni.pos.menu.model.Chain">
       <id column="chain_id" jdbcType="INTEGER" property="id" />
       <result column="chain_name" jdbcType="VARCHAR" property="name" />
+      <result column="chain_brand_id" jdbcType="INTEGER" property="brandId" />
     </association>
   </resultMap>
 

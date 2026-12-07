@@ -69,6 +69,13 @@ public class Product {
     private Boolean orderable;
 
     /**
+     * Whether a required customization must be chosen before the product can be
+     * added. Recommendation callers use this to avoid one-tap adds that would
+     * bypass the option picker.
+     */
+    private Boolean requiresCustomization;
+
+    /**
      * Indicates if the product is deleted.
      */
     private Boolean deleted;

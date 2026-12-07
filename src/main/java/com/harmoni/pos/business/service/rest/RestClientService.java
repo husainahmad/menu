@@ -1,5 +1,8 @@
 package com.harmoni.pos.business.service.rest;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.harmoni.pos.http.response.RestAPIResponse;
 import io.netty.channel.ChannelOption;
 import lombok.RequiredArgsConstructor;
@@ -46,6 +49,8 @@ public class RestClientService implements Serializable {
     private static final String LOG_FORBIDDEN = "FORBIDDEN Server Response {}";
     private static final String LOG_INTERNAL_SERVER_ERROR = "INTERNAL_SERVER_ERROR Server Response {}";
     private static final String BEARER = "Bearer ";
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper()
+            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
     /**
      * Shared client with a bounded connect/response window. A downstream call
@@ -108,6 +113,45 @@ public class RestClientService implements Serializable {
         retrieve.onStatus(HttpStatus.UNAUTHORIZED::equals, this::handleUnAuthorized);
 
         return retrieve.bodyToMono(RestAPIResponse.class);
+    }
+
+    /**
+     * Sends a GET and unwraps the standard envelope into the caller's type.
+     */
+    public <T> Mono<T> getData(String token, String url, TypeReference<T> responseType) {
+        return get(token, url)
+                .flatMap(response -> response == null || response.getData() == null
+                        ? Mono.empty()
+                        : Mono.just(OBJECT_MAPPER.convertValue(response.getData(), responseType)));
+    }
+
+    /**
+     * Sends a POST and unwraps the standard envelope into the caller's type.
+     */
+    public <T> Mono<T> postData(String token, String url, Publisher<?> publisher,
+                                Class<?> bodyClass, TypeReference<T> responseType) {
+        return post(token, url, publisher, bodyClass)
+                .flatMap(response -> response == null || response.getData() == null
+                        ? Mono.empty()
+                        : Mono.just(OBJECT_MAPPER.convertValue(response.getData(), responseType)));
+    }
+
+    /**
+     * Sends a PUT and returns the HTTP status from the envelope.
+     */
+    public Mono<Integer> putStatus(String token, String url, Publisher<?> publisher, Class<?> bodyClass) {
+        return put(token, url, publisher, bodyClass)
+                .map(RestAPIResponse::getHttpStatus)
+                .defaultIfEmpty(0);
+    }
+
+    /**
+     * Sends a DELETE and returns the HTTP status from the envelope.
+     */
+    public Mono<Integer> deleteStatus(String token, String url) {
+        return delete(token, url)
+                .map(RestAPIResponse::getHttpStatus)
+                .defaultIfEmpty(0);
     }
 
     /**

@@ -55,9 +55,11 @@ public class ProductServiceImpl implements ProductService {
     private final CustomizationOptionMapper customizationOptionMapper;
     private final ProductCustomizationService productCustomizationService;
     private final UserService userService;
+    private final com.harmoni.pos.business.service.store.StoreService storeService;
     private final StoreTierService storeTierService;
     private final CustomizationOptionTierPriceMapper customizationOptionTierPriceMapper;
     private final InventoryMapper inventoryMapper;
+    private final SkuMapper skuMapper;
 
     /**
      * Creates a new product, including any SKU and customization configuration.
@@ -586,6 +588,47 @@ public class ProductServiceImpl implements ProductService {
             scope.requireBrandOf(category.getBrandId(), "Product", id);
         }
         return product;
+    }
+
+    @Override
+    public List<Product> getForRecommendations(Integer storeId, List<Integer> productIds) {
+        if (ObjectUtils.isEmpty(productIds)) {
+            return List.of();
+        }
+        var store = storeService.get(storeId);
+        Integer brandId = store.getChain() == null ? -1 : store.getChain().getBrandId();
+        var storeTier = storeTierService.selectByStoreId(storeId);
+
+        List<Product> products = productMapper.selectByIds(productIds, brandId);
+        if (ObjectUtils.isEmpty(products)) {
+            return List.of();
+        }
+
+        List<Integer> foundProductIds = products.stream()
+                .map(Product::getId)
+                .filter(Objects::nonNull)
+                .toList();
+        List<Sku> skus = skuService.selectByProductIds(foundProductIds);
+        List<Integer> skuIds = skus.stream()
+                .map(Sku::getId)
+                .filter(Objects::nonNull)
+                .toList();
+        List<Sku> priced = storeTier == null || skuIds.isEmpty()
+                ? skus
+                : skuMapper.selectPriceByIdsAndTierId(skuIds, storeTier.getTierPriceId());
+        Map<Integer, List<Sku>> skusByProduct = priced.stream()
+                .collect(Collectors.groupingBy(Sku::getProductId));
+        products.forEach(product -> product.setSkus(
+                skusByProduct.getOrDefault(product.getId(), List.of())));
+
+        List<Product> enriched = enrichAvailability(attachCustomizations(products,
+                storeTier == null ? null : storeTier.getTierPriceId()), storeId);
+        enriched.forEach(product -> product.setRequiresCustomization(
+                product.getCustomizations() != null && product.getCustomizations().stream()
+                        .anyMatch(customization -> Boolean.TRUE.equals(customization.getRequired())
+                                || customization.getMinimumSelection() != null
+                                && customization.getMinimumSelection() > 0)));
+        return enriched;
     }
 
     /**

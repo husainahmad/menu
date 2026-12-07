@@ -106,6 +106,16 @@ public interface ProductService {
     List<Product> getByList(List<Integer> ids, String username);
 
     /**
+     * Resolves products with their orderable SKUs and tier prices for a store.
+     * Used by internal recommendation callers.
+     *
+     * @param storeId    the store whose tier and stock apply
+     * @param productIds the products to resolve
+     * @return the products, with SKUs and availability attached
+     */
+    List<Product> getForRecommendations(Integer storeId, List<Integer> productIds);
+
+    /**
      * Validates if a product name already exists in a category (for uniqueness check).
      *
      * @param id         current product ID (for update context)

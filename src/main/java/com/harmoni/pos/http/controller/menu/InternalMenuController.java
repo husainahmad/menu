@@ -2,9 +2,12 @@ package com.harmoni.pos.http.controller.menu;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 
+import com.harmoni.pos.component.CallerScopeContext;
 import com.harmoni.pos.business.service.inventory.InventoryService;
+import com.harmoni.pos.business.service.product.ProductService;
 import com.harmoni.pos.business.service.validation.OrderItemValidationService;
 import com.harmoni.pos.http.response.RestAPIResponse;
+import com.harmoni.pos.menu.model.dto.product.ResolveProductsRequest;
 import com.harmoni.pos.menu.model.dto.validation.ValidateOrderItemsRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +39,7 @@ public class InternalMenuController {
 
     private final OrderItemValidationService orderItemValidationService;
     private final InventoryService inventoryService;
+    private final ProductService productService;
 
     /**
      * Validates a list of order items against the current menu and inventory.
@@ -63,6 +67,18 @@ public class InternalMenuController {
                 .build();
         log.debug("Validated {} order items for store {}", request.getItems().size(), request.getStoreId());
         return new ResponseEntity<>(restAPIResponse, HttpStatus.OK);
+    }
+
+
+    @PostMapping("/products/resolve")
+    public ResponseEntity<RestAPIResponse> resolveProducts(
+            @Valid @RequestBody ResolveProductsRequest request) {
+        CallerScopeContext.current().requireStore(request.getStoreId());
+        return new ResponseEntity<>(RestAPIResponse.builder()
+                .httpStatus(HttpStatus.OK.value())
+                .data(productService.getForRecommendations(request.getStoreId(), request.getProductIds()))
+                .error(null)
+                .build(), HttpStatus.OK);
     }
 
 }
